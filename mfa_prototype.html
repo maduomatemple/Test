@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovaTrust — MFA Prototype</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',system-ui,sans-serif;
+  background:#111827;min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;padding:2rem 1rem 4rem;gap:1.5rem;
+}
+
+/* ─── SCENARIO TABS ─── */
+.top-bar{display:flex;flex-direction:column;align-items:center;gap:.6rem}
+.top-label{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.3)}
+.s-tabs{display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px}
+.s-tab{padding:8px 18px;font-size:13px;font-weight:500;color:rgba(255,255,255,.4);background:transparent;border:none;border-radius:8px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.s-tab.on{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.15)}
+
+/* ─── PHONE FRAME ─── */
+.phone{
+  width:390px;
+  background:#0D2654;
+  border-radius:48px;
+  border:9px solid #1a1a2e;
+  outline:1px solid rgba(255,255,255,.07);
+  box-shadow:0 32px 72px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.04);
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+
+/* Status bar */
+.status-bar{
+  background:#0D2654;padding:13px 28px 9px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.st-time{font-size:15px;font-weight:700;color:#fff}
+.st-icons{display:flex;gap:5px;align-items:center}
+.st-signal{display:flex;align-items:flex-end;gap:2px;height:11px}
+.st-bar{width:3px;background:rgba(255,255,255,.75);border-radius:1px}
+.st-wifi{width:14px;height:10px;position:relative}
+.st-wifi::before,.st-wifi::after{content:'';position:absolute;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);border-bottom:none;left:50%;transform:translateX(-50%)}
+.st-wifi::before{width:14px;height:8px;top:0}
+.st-wifi::after{width:8px;height:4px;top:4px}
+.st-bat{width:20px;height:11px;border:1.5px solid rgba(255,255,255,.65);border-radius:2px;position:relative}
+.st-bat::before{content:'';position:absolute;right:-5px;top:50%;transform:translateY(-50%);width:3px;height:5px;background:rgba(255,255,255,.65);border-radius:0 1px 1px 0}
+.st-bat::after{content:'';position:absolute;left:1px;top:1px;width:13px;height:7px;background:rgba(255,255,255,.75);border-radius:1px}
+
+/* App chrome */
+.app-chrome{
+  background:#0D2654;padding:12px 20px 14px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:36px;height:36px;background:#C49A2A;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#fff;letter-spacing:-1px}
+.brand-text{}
+.brand-name{font-size:16px;font-weight:700;color:#fff;line-height:1}
+.brand-tag{font-size:10px;color:rgba(255,255,255,.45);letter-spacing:.4px;margin-top:2px}
+.secure-pill{
+  display:flex;align-items:center;gap:5px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);
+  border-radius:20px;padding:5px 10px;
+  font-size:10px;color:rgba(255,255,255,.55);
+}
+
+/* Scenario label bar */
+.scen-bar{
+  background:rgba(196,154,42,.15);border-bottom:1px solid rgba(196,154,42,.2);
+  padding:6px 16px;font-size:10px;font-weight:700;color:#C49A2A;
+  letter-spacing:.6px;text-transform:uppercase;text-align:center;
+}
+
+/* ─── APP SCREEN ─── */
+.app-screen{background:#EEF2FA;flex:1;min-height:650px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+
+/* Screen groups */
+.scen-group{display:none;flex-direction:column;flex:1}
+.scen-group.on{display:flex}
+
+/* Individual screens */
+.screen{display:none;flex-direction:column;flex:1}
+.screen.on{display:flex;animation:sldin .22s ease}
+@keyframes sldin{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+
+/* Scroll area */
+.scroll{flex:1;overflow-y:auto;padding:18px 16px 24px;display:flex;flex-direction:column}
+
+/* ─── CARDS ─── */
+.card{background:#fff;border-radius:16px;border:1px solid #DDE3F0;padding:20px 18px;margin-bottom:14px}
+.card-title{font-size:19px;font-weight:700;color:#0D2654;margin-bottom:3px}
+.card-sub{font-size:13px;color:#5A6B8C;line-height:1.5;margin-bottom:18px}
+
+/* Form elements */
+.field{margin-bottom:13px}
+.field-label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#8A98B8;margin-bottom:5px}
+.field-input{
+  width:100%;padding:11px 13px;border:1.5px solid #CDD5E8;border-radius:10px;
+  font-size:15px;color:#0D2654;background:#F4F7FC;outline:none;
+  transition:border-color .15s,background .15s;font-family:inherit;
+}
+.field-input:focus{border-color:#2451A2;background:#fff}
+.field-input[type="password"]{letter-spacing:4px;font-size:20px}
+.field-input.err{border-color:#C0392B;background:#FFF5F5}
+
+/* Buttons */
+.btn{
+  display:block;width:100%;padding:13px;font-size:15px;font-weight:600;
+  font-family:inherit;letter-spacing:.1px;border:none;border-radius:11px;cursor:pointer;transition:all .15s;
+}
+.btn-navy{background:#0D2654;color:#fff}
+.btn-navy:hover{background:#1A3A72}
+.btn-navy:active{transform:scale(.98)}
+.btn-navy:disabled{background:#8A98B8;cursor:default}
+.btn-outline{background:transparent;color:#0D2654;border:1.5px solid #CDD5E8;margin-top:9px}
+.btn-outline:hover{background:#EEF2FA}
+.btn-gold{background:#C49A2A;color:#fff}
+.btn-gold:hover{background:#D4AA3A}
+
+/* ─── OTP CELLS ─── */
+.otp-grid{display:flex;gap:8px;justify-content:center;margin:6px 0 16px}
+.otp-cell{
+  width:42px;height:52px;border:1.5px solid #CDD5E8;border-radius:10px;
+  text-align:center;font-size:22px;font-weight:700;color:#0D2654;
+  background:#F4F7FC;outline:none;caret-color:#2451A2;
+  transition:border-color .15s,background .15s;font-family:inherit;
+}
+.otp-cell:focus{border-color:#2451A2;background:#fff}
+.otp-wrap.shaking .otp-cell{border-color:#C0392B;background:#FFF5F5;animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* ─── TIMER ─── */
+.timer-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.timer-lbl{font-size:12px;color:#5A6B8C}
+.timer-val{font-size:13px;font-weight:700;color:#2451A2;font-variant-numeric:tabular-nums;transition:color .3s}
+.timer-val.urgent{color:#C0392B}
+.resend-btn{font-size:12px;color:#2451A2;background:none;border:none;cursor:pointer;text-decoration:underline;font-family:inherit;padding:0}
+
+/* ─── ALERTS ─── */
+.alert{border-radius:10px;padding:9px 13px;font-size:13px;line-height:1.4;margin-bottom:12px;display:none}
+.alert.on{display:block}
+.alert-err{background:#FFF0F0;border:1px solid #FBAEB0;color:#B71C1C}
+.alert-ok{background:#EAFAF1;border:1px solid #A8D5BC;color:#0A6B3A}
+.alert-info{background:#EEF4FF;border:1px solid #B8D0F5;color:#1A3A72}
+
+/* ─── LOADING ─── */
+.loading-scr{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:48px 24px;gap:22px;background:#EEF2FA;
+}
+.spinner{width:50px;height:50px;border:4px solid #DDE3F0;border-top-color:#0D2654;border-radius:50%;animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-title{font-size:16px;font-weight:700;color:#0D2654;text-align:center}
+.loading-sub{font-size:13px;color:#5A6B8C;text-align:center;line-height:1.5}
+
+/* ─── SMS NOTIFICATION ─── */
+.sms-notif{
+  background:#0D2654;border-radius:14px;padding:13px 15px;
+  display:flex;align-items:center;gap:12px;margin-bottom:14px;
+}
+.sms-notif-icon{
+  width:34px;height:34px;background:rgba(255,255,255,.1);border-radius:9px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.sms-notif-body{}
+.sms-notif-from{font-size:10px;font-weight:700;letter-spacing:.5px;color:rgba(255,255,255,.45);text-transform:uppercase}
+.sms-notif-text{font-size:13px;color:#fff;margin-top:2px;line-height:1.4}
+.sms-notif-code{font-weight:700;color:#C49A2A;letter-spacing:2px}
+
+/* ─── TOTP APP PANEL ─── */
+.totp-panel{
+  background:#16213E;border-radius:14px;padding:13px 15px;margin-bottom:14px;
+  border:1px solid rgba(255,255,255,.08);
+}
+.totp-panel-head{
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:11px;
+}
+.totp-app-name{font-size:9px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:rgba(255,255,255,.35)}
+.totp-app-badge{
+  background:rgba(196,154,42,.12);border:1px solid rgba(196,154,42,.25);
+  border-radius:5px;padding:2px 7px;font-size:9px;color:#C49A2A;font-weight:700;letter-spacing:.4px;
+}
+.totp-body{display:flex;align-items:center;justify-content:space-between}
+.totp-left{}
+.totp-account-label{font-size:10px;color:rgba(255,255,255,.35);margin-bottom:3px}
+.totp-code-display{font-size:28px;font-weight:800;color:#fff;letter-spacing:5px;font-variant-numeric:tabular-nums}
+.totp-ring-wrap{position:relative;width:42px;height:42px}
+.totp-ring-wrap svg{transform:rotate(-90deg)}
+.totp-ring-text{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:11px;font-weight:700;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums;
+}
+
+/* ─── BIOMETRIC SCREEN ─── */
+.bio-screen{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:28px 20px;gap:16px;background:#EEF2FA;
+}
+.bio-icon-wrap{position:relative;width:130px;height:130px}
+.bio-ring-svg{position:absolute;top:0;left:0;width:100%;height:100%;transform:rotate(-90deg)}
+.bio-ring-bg{fill:none;stroke:#DDE3F0;stroke-width:4}
+.bio-ring-fg{fill:none;stroke:#0D2654;stroke-width:4;stroke-linecap:round;stroke-dasharray:364;stroke-dashoffset:364;transition:stroke-dashoffset 2s linear}
+.bio-ring-fg.scanning{stroke-dashoffset:0}
+.bio-icon-btn{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:82px;height:82px;background:#0D2654;border-radius:50%;
+  border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:background .2s;
+}
+.bio-icon-btn:hover{background:#1A3A72}
+.bio-icon-btn:active{transform:translate(-50%,-50%) scale(.95)}
+.bio-title{font-size:17px;font-weight:700;color:#0D2654;text-align:center}
+.bio-sub{font-size:13px;color:#5A6B8C;text-align:center;line-height:1.5;max-width:260px}
+.bio-status{font-size:13px;color:#5A6B8C;min-height:18px;text-align:center}
+.bio-dots span{display:inline-block;width:5px;height:5px;background:#5A6B8C;border-radius:50%;margin:0 2px;animation:dpulse 1.1s infinite}
+.bio-dots span:nth-child(2){animation-delay:.18s}
+.bio-dots span:nth-child(3){animation-delay:.36s}
+@keyframes dpulse{0%,80%,100%{opacity:.3;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}
+.bio-alt-link{font-size:12px;color:#5A6B8C;background:none;border:none;cursor:pointer;text-decoration:underline;font-family:inherit;padding:0;margin-top:4px}
+
+/* ─── SUCCESS BANNER ─── */
+.success-banner{
+  background:#EAFAF1;border:1px solid #A8D5BC;border-radius:12px;
+  padding:11px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;
+}
+.ok-circle{
+  width:26px;height:26px;background:#0A6B3A;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+
+/* ─── DASHBOARD ─── */
+.dash-head{
+  background:#0D2654;padding:16px 18px 18px;
+  margin:-18px -16px 14px;
+}
+.dash-welcome{font-size:12px;color:rgba(255,255,255,.5)}
+.dash-name{font-size:20px;font-weight:700;color:#fff;margin-top:2px}
+
+.balance-card{
+  background:#C49A2A;border-radius:16px;
+  padding:16px 18px;margin-bottom:12px;
+}
+.bal-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:rgba(255,255,255,.6)}
+.bal-amount{font-size:30px;font-weight:800;color:#fff;margin-top:4px;letter-spacing:-1px}
+.bal-acct{font-size:11px;color:rgba(255,255,255,.55);margin-top:3px}
+
+.quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}
+.qa-item{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:13px 6px;background:#fff;border:1px solid #DDE3F0;border-radius:13px;cursor:pointer;
+  transition:background .15s;
+}
+.qa-item:hover{background:#EEF2FA}
+.qa-ico{
+  width:30px;height:30px;background:#EEF2FA;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+}
+.qa-lbl{font-size:11px;color:#5A6B8C;font-weight:500}
+
+.txn-section{background:#fff;border-radius:16px;border:1px solid #DDE3F0;padding:16px 16px 4px}
+.txn-heading{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#8A98B8;margin-bottom:10px}
+.txn-row{display:flex;align-items:center;padding:10px 0;border-bottom:1px solid #F0F4FA}
+.txn-row:last-child{border-bottom:none}
+.txn-ico{
+  width:34px;height:34px;background:#EEF2FA;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;margin-right:11px;font-size:14px;flex-shrink:0;
+}
+.txn-info{flex:1}
+.txn-name{font-size:13px;font-weight:500;color:#0D2654}
+.txn-date{font-size:11px;color:#8A98B8;margin-top:1px}
+.txn-amt{font-size:13px;font-weight:600}
+.txn-debit{color:#C0392B}
+.txn-credit{color:#0A6B3A}
+
+/* Bottom nav */
+.bottom-nav{
+  background:#fff;border-top:1px solid #DDE3F0;
+  display:flex;padding:10px 0 16px;flex-shrink:0;
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;
+  font-size:9px;color:#8A98B8;cursor:pointer;
+}
+.nav-item.on{color:#0D2654}
+.nav-dot{width:4px;height:4px;background:#C49A2A;border-radius:50%;display:none}
+.nav-item.on .nav-dot{display:block}
+
+/* ─── DIVIDER ─── */
+.divider{border:none;border-top:1px solid #EEF2FA;margin:4px 0 14px}
+
+/* ─── FORGOT / HELPER LINKS ─── */
+.link-row{display:flex;justify-content:flex-end;margin-top:4px;margin-bottom:14px}
+.small-link{font-size:12px;color:#2451A2;background:none;border:none;cursor:pointer;text-decoration:underline;font-family:inherit;padding:0}
+
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <p class="top-label">Study Prototype — Select a Scenario</p>
+  <div class="s-tabs">
+    <button class="s-tab on" data-s="A" onclick="selectScenario('A')">Scenario A — SMS</button>
+    <button class="s-tab"    data-s="B" onclick="selectScenario('B')">Scenario B — TOTP</button>
+    <button class="s-tab"    data-s="C" onclick="selectScenario('C')">Scenario C — Biometric</button>
+  </div>
+</div>
+
+<!-- ════════════════════ PHONE ════════════════════ -->
+<div class="phone">
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <span class="st-time">09:41</span>
+    <div class="st-icons">
+      <div class="st-signal">
+        <div class="st-bar" style="height:4px"></div>
+        <div class="st-bar" style="height:6px"></div>
+        <div class="st-bar" style="height:8px"></div>
+        <div class="st-bar" style="height:10px"></div>
+      </div>
+      <div class="st-wifi"></div>
+      <div class="st-bat"></div>
+    </div>
+  </div>
+
+  <!-- App chrome -->
+  <div class="app-chrome">
+    <div class="brand">
+      <div class="brand-mark">NT</div>
+      <div class="brand-text">
+        <div class="brand-name">NovaTrust</div>
+        <div class="brand-tag">Online Banking</div>
+      </div>
+    </div>
+    <div class="secure-pill">
+      <svg width="9" height="10" viewBox="0 0 9 10" fill="rgba(255,255,255,.55)">
+        <rect x="1" y="4" width="7" height="6" rx="1.5"/>
+        <path d="M2.5 4V2.8C2.5 1.8 3.4 1 4.5 1s2 .8 2 1.8V4" stroke="rgba(255,255,255,.55)" stroke-width="1.2" fill="none"/>
+      </svg>
+      256-bit SSL
+    </div>
+  </div>
+
+  <!-- Scenario label -->
+  <div class="scen-bar" id="scen-label">Scenario A — SMS Verification</div>
+
+  <!-- App screen -->
+  <div class="app-screen">
+
+    <!-- ══════════ SCENARIO A: SMS ══════════ -->
+    <div class="scen-group on" id="grp-A">
+
+      <!-- A1: Login -->
+      <div class="screen on" id="A1">
+        <div class="scroll">
+          <div class="card">
+            <p class="card-title">Welcome back</p>
+            <p class="card-sub">Sign in to your account to continue.</p>
+            <div class="field">
+              <label class="field-label">Email address</label>
+              <input class="field-input" type="email" value="alex.jordan@example.com" id="A-email">
+            </div>
+            <div class="field">
+              <label class="field-label">Password</label>
+              <input class="field-input" type="password" value="password123" id="A-pass">
+            </div>
+            <div class="link-row">
+              <button class="small-link">Forgot password?</button>
+            </div>
+            <button class="btn btn-navy" onclick="loginA()">Log In</button>
+          </div>
+          <p style="font-size:12px;color:#8A98B8;text-align:center;margin-top:4px">
+            Your session is protected with multi-factor authentication.
+          </p>
+        </div>
+      </div>
+
+      <!-- A2: Sending SMS loading -->
+      <div class="screen" id="A2">
+        <div class="loading-scr">
+          <div class="spinner"></div>
+          <p class="loading-title">Sending verification code</p>
+          <p class="loading-sub">A 6-digit code is being sent to the number ending in <strong>***7842</strong>.<br>This may take up to 30 seconds.</p>
+        </div>
+      </div>
+
+      <!-- A3: OTP entry -->
+      <div class="screen" id="A3">
+        <div class="scroll">
+          <!-- SMS notification pill -->
+          <div class="sms-notif">
+            <div class="sms-notif-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="#C49A2A">
+                <path d="M20 2H4C2.9 2 2 2.9 2 4v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
+              </svg>
+            </div>
+            <div class="sms-notif-body">
+              <div class="sms-notif-from">NovaTrust Banking</div>
+              <div class="sms-notif-text">Your code is <span class="sms-notif-code">482 719</span>. Never share this with anyone.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="card-title">Enter your code</p>
+            <p class="card-sub">Enter the 6-digit code sent to the number ending in ***7842.</p>
+
+            <div id="otp-A" class="otp-wrap">
+              <div class="otp-grid">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+              </div>
+            </div>
+
+            <div class="timer-row" id="A-timer-row">
+              <span class="timer-lbl">Code expires in</span>
+              <span class="timer-val" id="A-timer">5:00</span>
+            </div>
+            <div id="A-resend-row" style="display:none;margin-bottom:14px">
+              <span style="font-size:12px;color:#C0392B;font-weight:500">Code expired — </span>
+              <button class="resend-btn" onclick="resendSms()">Resend code</button>
+            </div>
+
+            <div class="alert alert-err" id="A-otp-err">Incorrect code. Please check your message and try again. You have <span id="A-attempts">2</span> attempt(s) remaining.</div>
+
+            <button class="btn btn-navy" id="A-verify-btn" onclick="verifyA()">Verify</button>
+            <button class="btn btn-outline" onclick="goScreen('A1')">Cancel login</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- A-ok: Dashboard -->
+      <div class="screen" id="A-ok">
+        <div class="scroll" style="padding-top:0">
+          <div class="success-banner">
+            <div class="ok-circle">
+              <svg width="13" height="10" viewBox="0 0 13 10" fill="none">
+                <path d="M1 5L5 9L12 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span style="font-size:13px;color:#0A6B3A;font-weight:500">Login successful via SMS verification</span>
+          </div>
+          <div id="dashboard-A"></div>
+        </div>
+        <div class="bottom-nav" id="nav-A"></div>
+      </div>
+
+    </div><!-- /grp-A -->
+
+
+    <!-- ══════════ SCENARIO B: TOTP ══════════ -->
+    <div class="scen-group" id="grp-B">
+
+      <!-- B1: Login -->
+      <div class="screen on" id="B1">
+        <div class="scroll">
+          <div class="card">
+            <p class="card-title">Welcome back</p>
+            <p class="card-sub">Sign in to your account to continue.</p>
+            <div class="field">
+              <label class="field-label">Email address</label>
+              <input class="field-input" type="email" value="alex.jordan@example.com">
+            </div>
+            <div class="field">
+              <label class="field-label">Password</label>
+              <input class="field-input" type="password" value="password123">
+            </div>
+            <div class="link-row">
+              <button class="small-link">Forgot password?</button>
+            </div>
+            <button class="btn btn-navy" onclick="loginB()">Log In</button>
+          </div>
+          <p style="font-size:12px;color:#8A98B8;text-align:center;margin-top:4px">
+            Your session is protected with multi-factor authentication.
+          </p>
+        </div>
+      </div>
+
+      <!-- B2: Quick transition -->
+      <div class="screen" id="B2">
+        <div class="loading-scr">
+          <div class="spinner"></div>
+          <p class="loading-title">Credentials verified</p>
+          <p class="loading-sub">Please complete the second verification step with your authenticator app.</p>
+        </div>
+      </div>
+
+      <!-- B3: TOTP entry -->
+      <div class="screen" id="B3">
+        <div class="scroll">
+
+          <!-- Simulated AuthApp panel -->
+          <div class="totp-panel">
+            <div class="totp-panel-head">
+              <span class="totp-app-name">AuthApp — Your Codes</span>
+              <span class="totp-app-badge">LIVE</span>
+            </div>
+            <div class="totp-body">
+              <div class="totp-left">
+                <div class="totp-account-label" style="font-size:10px;color:rgba(255,255,255,.35)">NovaTrust Banking · alex.jordan</div>
+                <div class="totp-code-display" id="totp-code">736 041</div>
+              </div>
+              <!-- Ring timer -->
+              <div class="totp-ring-wrap">
+                <svg width="42" height="42" viewBox="0 0 42 42">
+                  <circle class="totp-ring-bg" cx="21" cy="21" r="18" stroke-width="3"/>
+                  <circle id="totp-ring-fg" cx="21" cy="21" r="18" stroke-width="3"
+                    stroke="#C49A2A" fill="none" stroke-linecap="round"
+                    stroke-dasharray="113" stroke-dashoffset="0"/>
+                </svg>
+                <div class="totp-ring-text" id="totp-secs">28</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="card-title">Enter authenticator code</p>
+            <p class="card-sub">Open your authenticator app and enter the 6-digit code shown for NovaTrust Banking.</p>
+
+            <div id="otp-B" class="otp-wrap">
+              <div class="otp-grid">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+                <input class="otp-cell" maxlength="1" inputmode="numeric" pattern="[0-9]">
+              </div>
+            </div>
+
+            <div style="margin-bottom:14px">
+              <span style="font-size:12px;color:#8A98B8">Codes refresh every 30 seconds.</span>
+            </div>
+
+            <div class="alert alert-err" id="B-otp-err">Invalid code. Codes expire every 30 seconds — ensure you are entering the current code from your authenticator app.</div>
+
+            <button class="btn btn-navy" onclick="verifyB()">Verify</button>
+            <button class="btn btn-outline" onclick="goScreen('B1')">Cancel login</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- B-ok: Dashboard -->
+      <div class="screen" id="B-ok">
+        <div class="scroll" style="padding-top:0">
+          <div class="success-banner">
+            <div class="ok-circle">
+              <svg width="13" height="10" viewBox="0 0 13 10" fill="none">
+                <path d="M1 5L5 9L12 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span style="font-size:13px;color:#0A6B3A;font-weight:500">Login successful via authenticator app</span>
+          </div>
+          <div id="dashboard-B"></div>
+        </div>
+        <div class="bottom-nav" id="nav-B"></div>
+      </div>
+
+    </div><!-- /grp-B -->
+
+
+    <!-- ══════════ SCENARIO C: BIOMETRIC ══════════ -->
+    <div class="scen-group" id="grp-C">
+
+      <!-- C1: Login -->
+      <div class="screen on" id="C1">
+        <div class="scroll">
+          <div class="card">
+            <p class="card-title">Welcome back</p>
+            <p class="card-sub">Sign in to your account to continue.</p>
+            <div class="field">
+              <label class="field-label">Email address</label>
+              <input class="field-input" type="email" value="alex.jordan@example.com">
+            </div>
+            <div class="field">
+              <label class="field-label">Password</label>
+              <input class="field-input" type="password" value="password123">
+            </div>
+            <div class="link-row">
+              <button class="small-link">Forgot password?</button>
+            </div>
+            <button class="btn btn-navy" onclick="loginC()">Log In</button>
+          </div>
+          <p style="font-size:12px;color:#8A98B8;text-align:center;margin-top:4px">
+            Your session is protected with multi-factor authentication.
+          </p>
+        </div>
+      </div>
+
+      <!-- C2: Loading -->
+      <div class="screen" id="C2">
+        <div class="loading-scr">
+          <div class="spinner"></div>
+          <p class="loading-title">Verifying credentials</p>
+          <p class="loading-sub">Please complete biometric verification to confirm your identity.</p>
+        </div>
+      </div>
+
+      <!-- C3: Biometric prompt -->
+      <div class="screen" id="C3">
+        <div class="bio-screen" id="bio-screen">
+
+          <div class="bio-icon-wrap" id="bio-ring-wrap">
+            <svg class="bio-ring-svg" viewBox="0 0 130 130">
+              <circle class="bio-ring-bg" cx="65" cy="65" r="58"/>
+              <circle class="bio-ring-fg" id="bio-ring-fg" cx="65" cy="65" r="58"/>
+            </svg>
+            <button class="bio-icon-btn" id="bio-btn" onclick="startBioScan()">
+              <!-- Fingerprint SVG -->
+              <svg width="38" height="38" viewBox="0 0 38 38" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round">
+                <path d="M19 5C12.4 5 7 10 7 16.5V28"/>
+                <path d="M19 5C25.6 5 31 10 31 16.5c0 4-2 7.5-5.5 9.5"/>
+                <path d="M19 11c-3.9 0-7 3.1-7 7v6"/>
+                <path d="M19 11c3.9 0 7 3.1 7 7c0 3.5-1.5 6-4 8"/>
+                <path d="M19 17c-0.9 0-1.5.7-1.5 1.5V26"/>
+                <path d="M19 17c0.9 0 1.5.7 1.5 1.5c0 2-0.5 5-2 7.5"/>
+              </svg>
+            </button>
+          </div>
+
+          <p class="bio-title" id="bio-title">Place your finger on the sensor</p>
+          <p class="bio-sub" id="bio-sub">Touch the fingerprint sensor below to verify your identity and complete your login.</p>
+
+          <div class="bio-status" id="bio-status"></div>
+
+          <button class="bio-alt-link" onclick="goScreen('C-fail')">Simulate scan failure →</button>
+
+        </div>
+      </div>
+
+      <!-- C-scanning: intermediate (JS transitions to success) -->
+
+      <!-- C-ok: Dashboard -->
+      <div class="screen" id="C-ok">
+        <div class="scroll" style="padding-top:0">
+          <div class="success-banner">
+            <div class="ok-circle">
+              <svg width="13" height="10" viewBox="0 0 13 10" fill="none">
+                <path d="M1 5L5 9L12 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span style="font-size:13px;color:#0A6B3A;font-weight:500">Identity confirmed. Login successful.</span>
+          </div>
+          <div id="dashboard-C"></div>
+        </div>
+        <div class="bottom-nav" id="nav-C"></div>
+      </div>
+
+      <!-- C-fail: Biometric failure -->
+      <div class="screen" id="C-fail">
+        <div class="scroll">
+          <div class="card">
+            <div class="alert alert-err on" style="display:block;margin-bottom:16px">
+              Biometric verification failed. Your fingerprint could not be recognised. Please try again or use an alternative method.
+            </div>
+
+            <p class="card-title" style="margin-bottom:16px">Verification failed</p>
+
+            <button class="btn btn-navy" onclick="resetBioAndRetry()">Try again</button>
+            <button class="btn btn-outline" onclick="loginC_sms()">Use SMS instead</button>
+            <button class="btn btn-outline" style="margin-top:0" onclick="goScreen('C1')">Return to login</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grp-C -->
+
+  </div><!-- /app-screen -->
+</div><!-- /phone -->
+
+
+<script>
+/* ════════════════════════════════════════════════
+   DASHBOARD HTML (shared across all success screens)
+   ════════════════════════════════════════════════ */
+function dashboardHTML() {
+  return `
+  <div class="dash-head">
+    <div class="dash-welcome">Welcome back,</div>
+    <div class="dash-name">Alex Jordan</div>
+  </div>
+
+  <div class="balance-card">
+    <div class="bal-label">Available balance</div>
+    <div class="bal-amount">£4,287.63</div>
+    <div class="bal-acct">Personal Account  ·  ****  4821</div>
+  </div>
+
+  <div class="quick-actions">
+    <div class="qa-item">
+      <div class="qa-ico">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="#0D2654">
+          <path d="M3 8h10M8 3l5 5-5 5"/>
+        </svg>
+      </div>
+      <span class="qa-lbl">Transfer</span>
+    </div>
+    <div class="qa-item">
+      <div class="qa-ico">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#0D2654" stroke-width="1.5">
+          <rect x="1" y="4" width="14" height="10" rx="2"/>
+          <path d="M1 7h14"/>
+          <circle cx="5" cy="11" r="1" fill="#0D2654"/>
+        </svg>
+      </div>
+      <span class="qa-lbl">Pay</span>
+    </div>
+    <div class="qa-item">
+      <div class="qa-ico">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#0D2654" stroke-width="1.5">
+          <circle cx="8" cy="8" r="2"/>
+          <circle cx="3" cy="8" r="2"/>
+          <circle cx="13" cy="8" r="2"/>
+        </svg>
+      </div>
+      <span class="qa-lbl">More</span>
+    </div>
+  </div>
+
+  <div class="txn-section">
+    <div class="txn-heading">Recent transactions</div>
+    <div class="txn-row">
+      <div class="txn-ico">🛒</div>
+      <div class="txn-info">
+        <div class="txn-name">Tesco Express</div>
+        <div class="txn-date">Today</div>
+      </div>
+      <div class="txn-amt txn-debit">−£23.40</div>
+    </div>
+    <div class="txn-row">
+      <div class="txn-ico">💼</div>
+      <div class="txn-info">
+        <div class="txn-name">Salary — ACME Ltd</div>
+        <div class="txn-date">14 Mar</div>
+      </div>
+      <div class="txn-amt txn-credit">+£2,850.00</div>
+    </div>
+    <div class="txn-row">
+      <div class="txn-ico">📺</div>
+      <div class="txn-info">
+        <div class="txn-name">Netflix</div>
+        <div class="txn-date">12 Mar</div>
+      </div>
+      <div class="txn-amt txn-debit">−£10.99</div>
+    </div>
+    <div class="txn-row">
+      <div class="txn-ico">⚡</div>
+      <div class="txn-info">
+        <div class="txn-name">British Gas</div>
+        <div class="txn-date">10 Mar</div>
+      </div>
+      <div class="txn-amt txn-debit">−£87.50</div>
+    </div>
+  </div>`;
+}
+
+function navHTML(active='home') {
+  const items = [
+    {id:'home', label:'Home', path:'M2 9l6-6 6 6'},
+    {id:'cards', label:'Cards', path:'M1 5h14v9H1zM1 8h14'},
+    {id:'pay', label:'Pay', path:'M8 3v10M3 8h10'},
+    {id:'settings', label:'More', path:'M3 5h10M3 8h10M3 11h10'},
+  ];
+  return items.map(({id,label,path}) => `
+    <div class="nav-item${id===active?' on':''}">
+      <div class="nav-dot"></div>
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="${id===active?'#0D2654':'#8A98B8'}" stroke-width="1.5" stroke-linecap="round">
+        <path d="${path}"/>
+      </svg>
+      <span>${label}</span>
+    </div>`).join('');
+}
+
+/* Inject dashboard content */
+['A','B','C'].forEach(s => {
+  const dEl = document.getElementById(`dashboard-${s}`);
+  const nEl = document.getElementById(`nav-${s}`);
+  if(dEl) dEl.innerHTML = dashboardHTML();
+  if(nEl) nEl.innerHTML = navHTML();
+});
+
+/* ════════════════════════════════════════════════
+   OTP CELL SETUP
+   ════════════════════════════════════════════════ */
+function setupOtp(wrapId, verifyCb) {
+  const cells = document.querySelectorAll(`#${wrapId} .otp-cell`);
+  cells.forEach((cell,i) => {
+    cell.addEventListener('input', e => {
+      const v = e.target.value.replace(/\D/g,'');
+      e.target.value = v.slice(-1);
+      if(v && i < cells.length-1) cells[i+1].focus();
+      if(i === cells.length-1 && v) verifyCb();
+    });
+    cell.addEventListener('keydown', e => {
+      if(e.key==='Backspace' && !cell.value && i>0) cells[i-1].focus();
+      if(e.key==='Enter') verifyCb();
+    });
+    cell.addEventListener('paste', e => {
+      e.preventDefault();
+      const txt = (e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'');
+      cells.forEach((c,j) => { if(txt[j]) c.value=txt[j]; });
+      cells[Math.min(txt.length,cells.length)-1].focus();
+      if(txt.length >= cells.length) verifyCb();
+    });
+  });
+}
+
+setupOtp('otp-A', verifyA);
+setupOtp('otp-B', verifyB);
+
+/* ════════════════════════════════════════════════
+   SCENARIO SWITCHING
+   ════════════════════════════════════════════════ */
+const SCENARIO_LABELS = {
+  A: 'Scenario A — SMS Verification',
+  B: 'Scenario B — Authenticator App (TOTP)',
+  C: 'Scenario C — Biometric Authentication',
+};
+
+function selectScenario(s) {
+  document.querySelectorAll('.s-tab').forEach(t => t.classList.toggle('on', t.dataset.s===s));
+  document.querySelectorAll('.scen-group').forEach(g => g.classList.remove('on'));
+  document.getElementById(`grp-${s}`).classList.add('on');
+  document.getElementById('scen-label').textContent = SCENARIO_LABELS[s];
+
+  // Reset each scenario to screen 1
+  resetScenario(s);
+}
+
+function resetScenario(s) {
+  const grp = document.getElementById(`grp-${s}`);
+  grp.querySelectorAll('.screen').forEach(sc => sc.classList.remove('on'));
+  const first = grp.querySelector('.screen');
+  if(first) first.classList.add('on');
+
+  if(s === 'A') {
+    clearInterval(smsTimer);
+    aAttempts = 2;
+    document.getElementById('A-otp-err').classList.remove('on');
+    document.getElementById('A-timer-row').style.display = 'flex';
+    document.getElementById('A-resend-row').style.display = 'none';
+    document.querySelectorAll('#otp-A .otp-cell').forEach(c => c.value='');
+    document.getElementById('otp-A').classList.remove('shaking');
+  }
+  if(s === 'B') {
+    clearInterval(totpIntervalRef);
+    document.getElementById('B-otp-err').classList.remove('on');
+    document.querySelectorAll('#otp-B .otp-cell').forEach(c => c.value='');
+    document.getElementById('otp-B').classList.remove('shaking');
+  }
+  if(s === 'C') {
+    resetBio();
+  }
+}
+
+function goScreen(id) {
+  const s = id[0]; // 'A', 'B', or 'C'
+  const grp = document.getElementById(`grp-${s}`);
+  grp.querySelectorAll('.screen').forEach(sc => sc.classList.remove('on'));
+  const target = document.getElementById(id);
+  if(target) target.classList.add('on');
+}
+
+/* ════════════════════════════════════════════════
+   SCENARIO A — SMS
+   ════════════════════════════════════════════════ */
+let smsTimer = null;
+let smsSeconds = 300;
+let aAttempts = 2;
+
+function loginA() {
+  goScreen('A2');
+  setTimeout(() => {
+    goScreen('A3');
+    startSmsTimer();
+    document.querySelectorAll('#otp-A .otp-cell')[0].focus();
+  }, 2500);
+}
+
+function startSmsTimer() {
+  smsSeconds = 300;
+  if(smsTimer) clearInterval(smsTimer);
+  updateSmsDisplay();
+  smsTimer = setInterval(() => {
+    smsSeconds--;
+    updateSmsDisplay();
+    if(smsSeconds <= 0) {
+      clearInterval(smsTimer);
+      document.getElementById('A-timer-row').style.display = 'none';
+      document.getElementById('A-resend-row').style.display = 'block';
+    }
+  }, 1000);
+}
+
+function updateSmsDisplay() {
+  const m = Math.floor(smsSeconds/60);
+  const s = smsSeconds%60;
+  const el = document.getElementById('A-timer');
+  if(el) {
+    el.textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    el.className = 'timer-val' + (smsSeconds < 60 ? ' urgent' : '');
+  }
+}
+
+function resendSms() {
+  document.getElementById('A-resend-row').style.display = 'none';
+  document.getElementById('A-timer-row').style.display = 'flex';
+  startSmsTimer();
+}
+
+function verifyA() {
+  const cells = document.querySelectorAll('#otp-A .otp-cell');
+  const code = Array.from(cells).map(c=>c.value).join('');
+  if(code.length < 6) return;
+  const wrap = document.getElementById('otp-A');
+  const errEl = document.getElementById('A-otp-err');
+
+  if(code === '482719') {
+    clearInterval(smsTimer);
+    goScreen('A-ok');
+  } else {
+    aAttempts--;
+    wrap.classList.add('shaking');
+    errEl.classList.add('on');
+    document.getElementById('A-attempts').textContent = aAttempts;
+    cells.forEach(c=>c.value='');
+    cells[0].focus();
+    setTimeout(() => wrap.classList.remove('shaking'), 400);
+    if(aAttempts <= 0) {
+      document.getElementById('A-verify-btn').disabled = true;
+      errEl.innerHTML = 'Too many incorrect attempts. Please request a new code.';
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════
+   SCENARIO B — TOTP
+   ════════════════════════════════════════════════ */
+let totpIntervalRef = null;
+let totpSecondsLeft = 28;
+
+function loginB() {
+  goScreen('B2');
+  setTimeout(() => {
+    goScreen('B3');
+    startTotpTimer();
+    document.querySelectorAll('#otp-B .otp-cell')[0].focus();
+  }, 1200);
+}
+
+function startTotpTimer() {
+  totpSecondsLeft = 28;
+  if(totpIntervalRef) clearInterval(totpIntervalRef);
+  updateTotpRing();
+  totpIntervalRef = setInterval(() => {
+    totpSecondsLeft--;
+    updateTotpRing();
+    if(totpSecondsLeft <= 0) {
+      // Refresh code
+      totpSecondsLeft = 30;
+      document.getElementById('totp-code').textContent = '381 052';
+      document.querySelectorAll('#otp-B .otp-cell').forEach(c=>c.value='');
+      document.getElementById('B-otp-err').classList.remove('on');
+      const errEl = document.getElementById('B-otp-err');
+      errEl.innerHTML = 'Code refreshed. A new 30-second code is now shown in your authenticator app.';
+      errEl.classList.add('on');
+      errEl.className = 'alert alert-info on';
+      setTimeout(() => errEl.classList.remove('on'), 3000);
+    }
+    updateTotpRing();
+  }, 1000);
+}
+
+function updateTotpRing() {
+  const ringEl = document.getElementById('totp-ring-fg');
+  const secEl  = document.getElementById('totp-secs');
+  if(!ringEl || !secEl) return;
+  const circumference = 113;
+  const fraction = totpSecondsLeft / 30;
+  ringEl.style.strokeDashoffset = circumference * (1 - fraction);
+  secEl.textContent = totpSecondsLeft;
+  ringEl.style.stroke = totpSecondsLeft <= 8 ? '#C0392B' : '#C49A2A';
+  secEl.style.color = totpSecondsLeft <= 8 ? '#C0392B' : 'rgba(255,255,255,.6)';
+}
+
+function verifyB() {
+  const cells = document.querySelectorAll('#otp-B .otp-cell');
+  const code = Array.from(cells).map(c=>c.value).join('');
+  if(code.length < 6) return;
+  const wrap = document.getElementById('otp-B');
+  const errEl = document.getElementById('B-otp-err');
+
+  // Accept 736041 or the refreshed code 381052
+  if(code === '736041' || code === '381052') {
+    clearInterval(totpIntervalRef);
+    goScreen('B-ok');
+  } else {
+    wrap.classList.add('shaking');
+    errEl.className = 'alert alert-err on';
+    errEl.innerHTML = 'Invalid code. Codes expire every 30 seconds — ensure you are entering the current code from your authenticator app.';
+    cells.forEach(c=>c.value='');
+    cells[0].focus();
+    setTimeout(() => wrap.classList.remove('shaking'), 400);
+  }
+}
+
+/* ════════════════════════════════════════════════
+   SCENARIO C — BIOMETRIC
+   ════════════════════════════════════════════════ */
+let bioTimeout = null;
+
+function loginC() {
+  goScreen('C2');
+  setTimeout(() => goScreen('C3'), 1100);
+}
+
+function loginC_sms() {
+  // Switches to scenario A SMS as fallback
+  selectScenario('A');
+  // Simulate that login already happened, go straight to SMS
+  loginA();
+}
+
+function startBioScan() {
+  const btn   = document.getElementById('bio-btn');
+  const ring  = document.getElementById('bio-ring-fg');
+  const title = document.getElementById('bio-title');
+  const sub   = document.getElementById('bio-sub');
+  const stat  = document.getElementById('bio-status');
+
+  btn.style.pointerEvents = 'none';
+  btn.style.background = '#2451A2';
+
+  ring.classList.add('scanning');
+
+  title.textContent = 'Scanning...';
+  sub.textContent   = 'Hold your finger still on the sensor.';
+  stat.innerHTML    = '<div class="bio-dots"><span></span><span></span><span></span></div>';
+
+  if(bioTimeout) clearTimeout(bioTimeout);
+  bioTimeout = setTimeout(() => {
+    ring.classList.remove('scanning');
+    ring.style.strokeDashoffset = '0';
+    ring.style.stroke = '#0A6B3A';
+    btn.style.background = '#0A6B3A';
+    title.textContent = 'Confirmed';
+    stat.textContent  = 'Identity verified successfully';
+    setTimeout(() => goScreen('C-ok'), 600);
+  }, 2100);
+}
+
+function resetBio() {
+  const ring  = document.getElementById('bio-ring-fg');
+  const btn   = document.getElementById('bio-btn');
+  const title = document.getElementById('bio-title');
+  const sub   = document.getElementById('bio-sub');
+  const stat  = document.getElementById('bio-status');
+  if(!ring) return;
+  ring.classList.remove('scanning');
+  ring.style.strokeDashoffset = '364';
+  ring.style.stroke = '#0D2654';
+  if(btn)   { btn.style.pointerEvents='auto'; btn.style.background='#0D2654'; }
+  if(title) title.textContent = 'Place your finger on the sensor';
+  if(sub)   sub.textContent   = 'Touch the fingerprint sensor below to verify your identity and complete your login.';
+  if(stat)  stat.textContent  = '';
+  if(bioTimeout) clearTimeout(bioTimeout);
+}
+
+function resetBioAndRetry() {
+  resetBio();
+  goScreen('C3');
+}
+
+/* ════════════════════════════════════════════════
+   CLOCK — keeps status bar time live
+   ════════════════════════════════════════════════ */
+function updateClock() {
+  const now = new Date();
+  const h = now.getHours().toString().padStart(2,'0');
+  const m = now.getMinutes().toString().padStart(2,'0');
+  document.querySelector('.st-time').textContent = `${h}:${m}`;
+}
+updateClock();
+setInterval(updateClock, 30000);
+
+</script>
+</body>
+</html>
